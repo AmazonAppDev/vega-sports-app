@@ -9,9 +9,7 @@ import fetchMock from 'jest-fetch-mock';
 import React from 'react';
 import { View } from 'react-native';
 import 'react-native/jest/setup';
-import 'react-native-gesture-handler/jestSetup';
 
-import '@amazon-devices/react-native-gesture-handler/jestSetup';
 import '@amazon-devices/react-native-kepler/jest/setup';
 import type Icon from '@amazon-devices/react-native-vector-icons/MaterialCommunityIcons';
 import '@testing-library/jest-native/extend-expect';
@@ -28,6 +26,22 @@ jest.mock('react-native/src/private/animated/NativeAnimatedHelper', () => ({
   assertNativeAnimatedModule: jest.fn(),
   default: { shouldUseNativeDriver: jest.fn(() => false) },
 }));
+
+// @amazon-devices/react-native-kepler/jest/setup.js is empty since Vega SDK 2.0
+// (interface-only package). It used to mock Platform with OS 'kepler', so
+// components render the same handlers (for example hover) as on a device.
+jest.mock('react-native/Libraries/Utilities/Platform', () => {
+  const platform = {
+    OS: 'kepler',
+    Version: 42,
+    isPad: false,
+    isTV: false,
+    isTesting: true,
+    select: (obj: Record<string, unknown>) => obj['kepler'] ?? obj['default'],
+    constants: { isTesting: true, keplerOSVariant: 'kepler' },
+  };
+  return { __esModule: true, default: platform, Platform: platform };
+});
 
 jest.mock('react-native/Libraries/Utilities/BackHandler', () => {
   const mock = {
@@ -110,10 +124,41 @@ jest.mock('@amazon-devices/react-native-w3cmedia/dist/headless', () => ({
   WebCryptoKeyOperation: jest.fn(),
 }));
 
-jest.mock('@amazon-devices/react-native-screens', () => ({
-  ...jest.requireActual('@amazon-devices/react-native-screens'),
-  enableScreens: jest.fn(),
-}));
+// Since Vega SDK 2.0 these libraries ship type declarations only (no JS), so
+// Jest cannot load them from node_modules. Mock them instead.
+// Their jestSetup files are not imported for the same reason.
+jest.mock(
+  '@amazon-devices/react-native-gesture-handler',
+  () => require('src/test-utils/mocks/navigation').gestureHandler,
+);
+jest.mock(
+  '@amazon-devices/react-native-safe-area-context',
+  () => require('src/test-utils/mocks/navigation').safeAreaContext,
+);
+jest.mock(
+  '@amazon-devices/react-native-screens',
+  () => require('src/test-utils/mocks/navigation').screens,
+);
+jest.mock(
+  '@amazon-devices/react-navigation__core',
+  () => require('src/test-utils/mocks/navigation').navigationCore,
+);
+jest.mock(
+  '@amazon-devices/react-navigation__native',
+  () => require('src/test-utils/mocks/navigation').navigationNative,
+);
+jest.mock(
+  '@amazon-devices/react-navigation__stack',
+  () => require('src/test-utils/mocks/navigation').navigationStack,
+);
+jest.mock(
+  '@amazon-devices/react-navigation__drawer',
+  () => require('src/test-utils/mocks/navigation').navigationDrawer,
+);
+jest.mock(
+  '@amazon-devices/react-navigation__elements',
+  () => require('src/test-utils/mocks/navigation').navigationElements,
+);
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
